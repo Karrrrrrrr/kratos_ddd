@@ -1,6 +1,9 @@
 package biz
 
-import "context"
+import (
+	"context"
+	"log"
+)
 
 func NewTransactionUsecaseProvider(uc *TransactionUsecase) TransactionUsecaseProvider {
 	return transactionUsecaseProvider{uc: uc}
@@ -28,8 +31,10 @@ type CreateTransactionRequest struct {
 }
 
 type TransactionUsecase struct {
+	// txRepo ...
 }
 
 func (c *TransactionUsecase) CreateTransaction(ctx context.Context, req *CreateTransactionRequest) error {
+	log.Printf("create transaction  ... %+v\n", req)
 	return nil
 }

@@ -1,6 +1,9 @@
 package biz
 
-import "context"
+import (
+	"context"
+	"log"
+)
 
 func NewFeeUsecaseProvider(uc *FeeUsecase) FeeUsecaseProvider {
 	return feeUsecaseProvider{uc: uc}
@@ -26,8 +29,11 @@ type CalculateFeeCardRequest struct {
 }
 
 type FeeUsecase struct {
+	// feeCardRepo ...
+	// feeAccountRepo ...
 }
 
 func (c *FeeUsecase) CalculateFeeCard(ctx context.Context, req *CalculateFeeCardRequest) (float64, error) {
+	log.Printf("calculate fee card ... %+v\n", req)
 	return 0, nil
 }
