@@ -7,9 +7,13 @@ import (
 
 type CardService struct {
 	cardUsecase *biz.CardUsecase
+
+	// providers ...
 	biz.CardUsecaseProvider
 	biz.TransactionUsecaseProvider
 	biz.FeeUsecaseProvider
+	biz.TransactionStatisticUsecaseProvider
+	biz.FeeCalculatorProvider
 }
 
 func NewCardService(
@@ -17,12 +21,16 @@ func NewCardService(
 	CardUsecaseProvider biz.CardUsecaseProvider,
 	TransactionUsecaseProvider biz.TransactionUsecaseProvider,
 	FeeUsecaseProvider biz.FeeUsecaseProvider,
+	TransactionStatisticUsecaseProvider biz.TransactionStatisticUsecaseProvider,
+	FeeCalculatorProvider biz.FeeCalculatorProvider,
 ) *CardService {
 	return &CardService{
-		cardUsecase:                cardUsecase,
-		CardUsecaseProvider:        CardUsecaseProvider,
-		TransactionUsecaseProvider: TransactionUsecaseProvider,
-		FeeUsecaseProvider:         FeeUsecaseProvider,
+		cardUsecase:                         cardUsecase,
+		CardUsecaseProvider:                 CardUsecaseProvider,
+		TransactionUsecaseProvider:          TransactionUsecaseProvider,
+		FeeUsecaseProvider:                  FeeUsecaseProvider,
+		TransactionStatisticUsecaseProvider: TransactionStatisticUsecaseProvider,
+		FeeCalculatorProvider:               FeeCalculatorProvider,
 	}
 }
 

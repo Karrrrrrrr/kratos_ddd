@@ -31,10 +31,11 @@ type CardUsecase struct {
 }
 
 func (c *CardUsecase) OpenCard(ctx context.Context, provider interface {
-	FeeUsecaseProvider
+	FeeCalculatorProvider
 	TransactionUsecaseProvider
+	TransactionStatisticUsecaseProvider
 }, req *OpenCardRequest) error {
-	fee, err := provider.GetFeeUsecase().CalculateFeeCard(ctx, &CalculateFeeCardRequest{})
+	fee, err := provider.GetFeeCalculator().CalculateFeeCardWithCache(ctx, provider, &CalculateFeeCardRequest{})
 	if err != nil {
 		return err
 	}
