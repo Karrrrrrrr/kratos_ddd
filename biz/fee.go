@@ -45,6 +45,12 @@ type FeeUsecase struct {
 func (c *FeeUsecase) CalculateFeeCard(ctx context.Context, provider interface {
 	TransactionStatisticUsecaseProvider
 }, req *CalculateFeeCardRequest) (float64, error) {
+	return c.calculateFeeCard(ctx, provider, req)
+}
+
+func (c *FeeUsecase) calculateFeeCard(ctx context.Context, provider interface {
+	TransactionStatisticUsecaseProvider
+}, req *CalculateFeeCardRequest) (float64, error) {
 
 	// 计算退款率
 	rate, err := provider.GetTransactionStatistic().CalculateRefundRate(ctx, req.AccountID)
@@ -63,5 +69,5 @@ func (c *FeeUsecase) CalculateFeeCardWithCache(ctx context.Context, provider int
 	TransactionStatisticUsecaseProvider
 }, req *CalculateFeeCardRequest) (float64, error) {
 	// todo cache
-	return c.CalculateFeeCard(ctx, provider, req)
+	return c.calculateFeeCard(ctx, provider, req)
 }
