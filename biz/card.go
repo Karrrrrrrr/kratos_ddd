@@ -2,24 +2,8 @@ package biz
 
 import "context"
 
-func NewCardUsecaseProvider(uc *CardUsecase) CardUsecaseProvider {
-	return cardUsecaseProvider{uc: uc}
-}
-
 func NewCardUsecase() *CardUsecase {
 	return &CardUsecase{}
-}
-
-type cardUsecaseProvider struct {
-	uc *CardUsecase
-}
-
-func (c cardUsecaseProvider) GetCardUsecase() *CardUsecase {
-	return c.uc
-}
-
-type CardUsecaseProvider interface {
-	GetCardUsecase() *CardUsecase
 }
 
 type OpenCardRequest struct {
@@ -32,15 +16,15 @@ type CardUsecase struct {
 
 func (c *CardUsecase) OpenCard(ctx context.Context, provider interface {
 	FeeCalculatorProvider
-	TransactionUsecaseProvider
-	TransactionStatisticUsecaseProvider
+	TransactionCreatorProvider
+	TransactionAnalyzerProvider
 }, req *OpenCardRequest) error {
 	fee, err := provider.GetFeeCalculator().CalculateFeeCardWithCache(ctx, provider, &CalculateFeeCardRequest{})
 	if err != nil {
 		return err
 	}
 
-	err = provider.GetTransactionUsecase().CreateTransaction(ctx, &CreateTransactionRequest{
+	err = provider.GetTransactionCreator().CreateTransaction(ctx, &CreateTransactionRequest{
 		Amount: req.Amount,
 		Fee:    fee,
 	})

@@ -9,9 +9,7 @@ var ProviderSet = wire.NewSet(
 	NewFeeUsecase,
 	NewTransactionUsecase,
 
-	NewCardUsecaseProvider,
-	NewFeeUsecaseProvider,
-	NewTransactionUsecaseProvider,
+	NewTransactionCreatorProvider,
 	NewFeeCalculatorProvider,
-	NewTransactionStatisticUsecaseProvider,
+	NewTransactionAnalyzerProvider,
 )

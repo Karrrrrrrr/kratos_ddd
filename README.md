@@ -18,7 +18,7 @@
 
 3. **解决 biz 互相注入的问题**
 
-   在常见写法里，如果 `CardUsecase` 需要计算费用，就会在结构体里注入 `FeeUsecase`；如果 `FeeUsecase` 又需要交易统计，就继续注入 `TransactionUsecase` 或 `TransactionStatisticUsecase`。
+   在常见写法里，如果 `CardUsecase` 需要计算费用，就会在结构体里注入 `FeeUsecase`；如果 `FeeUsecase` 又需要分析交易退款率，就继续注入 `TransactionUsecase` 或 `TransactionAnalyzerUsecase`。
 
    业务复杂后很容易变成这样：
 
@@ -54,8 +54,8 @@
    ```go
    func (c *CardUsecase) OpenCard(ctx context.Context, provider interface {
        FeeCalculatorProvider
-       TransactionUsecaseProvider
-       TransactionStatisticUsecaseProvider
+       TransactionCreatorProvider
+       TransactionAnalyzerProvider
    }, req *OpenCardRequest) error
    ```
 
@@ -66,8 +66,8 @@
    每个业务能力都通过小接口暴露，例如：
 
    - `FeeCalculatorProvider`
-   - `TransactionUsecaseProvider`
-   - `TransactionStatisticUsecaseProvider`
+   - `TransactionCreatorProvider`
+   - `TransactionAnalyzerProvider`
 
    Usecase 方法只声明自己需要的 Provider 组合。这样依赖关系在函数签名里是显式的，也方便以后把某个能力拆成更细的实现。
 
@@ -77,10 +77,8 @@
    type CardService struct {
        cardUsecase *biz.CardUsecase
 
-       biz.CardUsecaseProvider
-       biz.TransactionUsecaseProvider
-       biz.FeeUsecaseProvider
-       biz.TransactionStatisticUsecaseProvider
+       biz.TransactionCreatorProvider
+       biz.TransactionAnalyzerProvider
        biz.FeeCalculatorProvider
    }
    ```
@@ -103,8 +101,8 @@
 
    ```text
    当前业务流程需要 FeeCalculator，谁能提供？
-   当前业务流程需要 TransactionStatistic，谁能提供？
-   当前业务流程需要 TransactionUsecase，谁能提供？
+   当前业务流程需要 TransactionAnalyzer，谁能提供？
+   当前业务流程需要 TransactionCreator，谁能提供？
    ```
 
    从这个角度看，它也可以叫 `Proxy`，尤其是类比 Java 里的写法时：
@@ -139,22 +137,22 @@
    - `CreateTransaction`
    - `CalculateRefundRate`
 
-   但随着业务增长，`TransactionUsecase` 可能会越来越大。后面如果发现“交易统计”已经是一块独立能力，就可以把它拆出去：
+   但随着业务增长，`TransactionUsecase` 可能会越来越大。后面如果发现“交易分析”已经是一块独立能力，就可以把它拆出去：
 
    ```go
-   type TransactionStatisticUsecase struct {
-       // statisticRepo ...
+   type TransactionAnalyzerUsecase struct {
+       // analyzerRepo ...
    }
 
-   func (c *TransactionStatisticUsecase) CalculateRefundRate(ctx context.Context, accountID int64) (int64, error) {
+   func (c *TransactionAnalyzerUsecase) CalculateRefundRate(ctx context.Context, accountID int64) (int64, error) {
        return 0, nil
    }
    ```
 
-   因为调用方依赖的是 `TransactionStatistic` 接口：
+   因为调用方依赖的是 `TransactionAnalyzer` 接口：
 
    ```go
-   type TransactionStatistic interface {
+   type TransactionAnalyzer interface {
        CalculateRefundRate(ctx context.Context, accountID int64) (int64, error)
    }
    ```
@@ -162,16 +160,16 @@
    所以后续拆分时，主要只需要调整 Provider 的实现和 Wire 装配：
 
    ```go
-   func NewTransactionStatisticUsecaseProvider(uc *TransactionStatisticUsecase) TransactionStatisticUsecaseProvider {
-       return &transactionStatisticUsecaseProvider{uc: uc}
+   func NewTransactionAnalyzerProvider(uc *TransactionAnalyzerUsecase) TransactionAnalyzerProvider {
+       return &transactionAnalyzerProvider{analyzer: uc}
    }
    ```
 
-   `CardUsecase.OpenCard` 和 `FeeUsecase.CalculateFeeCard` 这类调用方不需要关心退款率到底来自 `TransactionUsecase`，还是来自新拆出来的 `TransactionStatisticUsecase`。它们的函数签名仍然只依赖：
+   `CardUsecase.OpenCard` 和 `FeeUsecase.CalculateFeeCard` 这类调用方不需要关心退款率到底来自 `TransactionUsecase`，还是来自新拆出来的 `TransactionAnalyzerUsecase`。它们的函数签名仍然只依赖：
 
    ```go
    provider interface {
-       TransactionStatisticUsecaseProvider
+       TransactionAnalyzerProvider
    }
    ```
 
@@ -183,11 +181,21 @@
    provider.GetTransactionUsecase().CalculateRefundRate(ctx, accountID)
    ```
 
-   一旦以后把 `CalculateRefundRate` 从 `TransactionUsecase` 拆出去，调用方就必须跟着改。返回 interface 后，拆分变成 Provider 和构造层的事情，而不是所有调用方的事情。
+   这类写法一旦以后把 `CalculateRefundRate` 从 `TransactionUsecase` 拆出去，调用方就必须跟着改。返回 interface 后，拆分变成 Provider 和构造层的事情，而不是所有调用方的事情。当前代码里的创建交易能力已经按这个方向拆成了 `TransactionCreatorProvider`：
+
+   ```go
+   type TransactionCreatorProvider interface {
+       GetTransactionCreator() TransactionCreator
+   }
+
+   type TransactionCreator interface {
+       CreateTransaction(ctx context.Context, req *CreateTransactionRequest) error
+   }
+   ```
 
 7. **接口先于拆分**
 
-   例如 `TransactionUsecase` 当前同时提供创建交易和计算退款率。`CalculateRefundRate` 已经通过 `TransactionStatistic` 接口暴露，后续如果要把交易统计拆成独立 usecase 或独立服务，调用方不需要大改。
+   例如 `TransactionUsecase` 当前同时提供创建交易和计算退款率。`CalculateRefundRate` 已经通过 `TransactionAnalyzer` 接口暴露，后续如果要把交易分析拆成独立 usecase 或独立服务，调用方不需要大改。
 
 8. **Wire 负责组装，不把装配逻辑散落到业务代码**
 
@@ -213,14 +221,14 @@ main
   -> service.CardService.OpenCard
     -> biz.CardUsecase.OpenCard
       -> FeeCalculator.CalculateFeeCardWithCache
-        -> TransactionStatistic.CalculateRefundRate
+        -> TransactionAnalyzer.CalculateRefundRate
       -> TransactionUsecase.CreateTransaction
 ```
 
 也就是说，开卡流程当前包含：
 
 1. 计算开卡手续费。
-2. 手续费计算过程中读取交易统计数据，例如退款率。
+2. 手续费计算过程中借用交易分析能力，例如计算退款率。
 3. 创建一笔交易，记录金额和手续费。
 
 ## 互相注入是如何被拆开的
@@ -229,20 +237,20 @@ main
 
 ```text
 CardUsecase.OpenCard
-  需要：计算费用、创建交易、查询交易统计
+  需要：计算费用、创建交易、分析交易退款率
 ```
 
-如果直接注入，`CardUsecase` 可能要持有 `FeeUsecase` 和 `TransactionUsecase`；而 `FeeUsecase` 计算费用时又需要交易统计，可能继续持有 `TransactionUsecase`。这会让 `biz` 层对象之间形成网状依赖。
+如果直接注入，`CardUsecase` 可能要持有 `FeeUsecase` 和 `TransactionUsecase`；而 `FeeUsecase` 计算费用时又需要分析交易退款率，可能继续持有 `TransactionUsecase`。这会让 `biz` 层对象之间形成网状依赖。
 
 当前仓库把这个问题拆成三层：
 
 1. **能力接口**
 
-   `FeeCalculator`、`TransactionStatistic` 这类接口描述“能做什么”，而不是描述“依赖哪个 usecase”。
+   `FeeCalculator`、`TransactionAnalyzer` 这类接口描述“能做什么”，而不是描述“依赖哪个 usecase”。
 
 2. **Provider 接口**
 
-   `FeeCalculatorProvider`、`TransactionStatisticUsecaseProvider` 这类接口描述“从哪里拿到能力”。
+   `FeeCalculatorProvider`、`TransactionAnalyzerProvider` 这类接口描述“从哪里拿到能力”。
 
 3. **组合者**
 
@@ -257,7 +265,7 @@ CardUsecase -> FeeUsecase -> TransactionUsecase -> ...
 而是：
 CardUsecase.OpenCard(provider)
   -> provider.GetFeeCalculator()
-  -> provider.GetTransactionUsecase()
+  -> provider.GetTransactionCreator()
 ```
 
 `CardUsecase` 不关心 `FeeCalculator` 背后是不是 `FeeUsecase`，`FeeUsecase` 也不需要在构造时持有 `TransactionUsecase`。它们只在具体业务方法执行时，通过小接口拿到本次需要的能力。
@@ -278,7 +286,7 @@ DDD 更关注的是领域模型、聚合边界、业务语言、领域规则和�
 
 1. **让领域能力更显式**
 
-   `FeeCalculator`、`TransactionStatistic` 这些接口按业务能力命名，而不是按技术实现命名。调用方看到的是“计算费用”“交易统计”，不是“某个结构体依赖某个结构体”。
+   `FeeCalculator`、`TransactionAnalyzer` 这些接口按业务能力命名，而不是按技术实现命名。调用方看到的是“计算费用”“交易分析”，不是“某个结构体依赖某个结构体”。
 
 2. **让 usecase 的协作边界更清楚**
 
@@ -290,11 +298,11 @@ DDD 更关注的是领域模型、聚合边界、业务语言、领域规则和�
 
 4. **方便按领域能力继续拆分**
 
-   当前 `TransactionUsecase` 同时实现了 `CreateTransaction` 和 `CalculateRefundRate`。因为退款率已经通过 `TransactionStatistic` 接口暴露，未来可以自然拆成 `TransactionStatisticUsecase`，甚至独立服务，而不需要让开卡流程感知具体拆分。
+   当前 `TransactionUsecase` 同时实现了 `CreateTransaction` 和 `CalculateRefundRate`。因为退款率已经通过 `TransactionAnalyzer` 接口暴露，未来可以自然拆成 `TransactionAnalyzerUsecase`，甚至独立服务，而不需要让开卡流程感知具体拆分。
 
 5. **更容易测试业务规则**
 
-   测试 `CardUsecase.OpenCard` 时，只需要提供一个满足 `FeeCalculatorProvider`、`TransactionUsecaseProvider`、`TransactionStatisticUsecaseProvider` 的 fake provider。测试关注点可以放在开卡流程本身，而不是整套依赖注入图。
+   测试 `CardUsecase.OpenCard` 时，只需要提供一个满足 `FeeCalculatorProvider`、`TransactionCreatorProvider`、`TransactionAnalyzerProvider` 的 fake provider。测试关注点可以放在开卡流程本身，而不是整套依赖注入图。
 
 它不能自动让系统“变成 DDD”。如果聚合边界、领域语言、业务规则还是混乱的，Provider 只能降低依赖混乱，不能替你完成领域建模。它更像是一个让 DDD 分层更容易维持的工程手段。
 
@@ -306,7 +314,7 @@ DDD 更关注的是领域模型、聚合边界、业务语言、领域规则和�
 │   ├── card.go          # 开卡业务流程
 │   ├── fee.go           # 手续费计算
 │   ├── fee_calculator.go
-│   ├── transaction_statistic.go
+│   ├── transaction_analyzer.go
 │   └── tx.go            # 交易创建与交易相关能力
 ├── service/             # 应用服务层，负责接入请求并调用 biz
 ├── wire.go              # Wire 注入声明

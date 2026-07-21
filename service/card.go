@@ -9,28 +9,24 @@ type CardService struct {
 	cardUsecase *biz.CardUsecase
 
 	// providers ...
-	biz.CardUsecaseProvider
-	biz.TransactionUsecaseProvider
-	biz.FeeUsecaseProvider
-	biz.TransactionStatisticUsecaseProvider
+	biz.TransactionCreatorProvider
+	biz.TransactionAnalyzerProvider
 	biz.FeeCalculatorProvider
 }
 
 func NewCardService(
 	cardUsecase *biz.CardUsecase,
-	CardUsecaseProvider biz.CardUsecaseProvider,
-	TransactionUsecaseProvider biz.TransactionUsecaseProvider,
-	FeeUsecaseProvider biz.FeeUsecaseProvider,
-	TransactionStatisticUsecaseProvider biz.TransactionStatisticUsecaseProvider,
+
+	// providers
+	TransactionCreatorProvider biz.TransactionCreatorProvider,
+	TransactionAnalyzerProvider biz.TransactionAnalyzerProvider,
 	FeeCalculatorProvider biz.FeeCalculatorProvider,
 ) *CardService {
 	return &CardService{
-		cardUsecase:                         cardUsecase,
-		CardUsecaseProvider:                 CardUsecaseProvider,
-		TransactionUsecaseProvider:          TransactionUsecaseProvider,
-		FeeUsecaseProvider:                  FeeUsecaseProvider,
-		TransactionStatisticUsecaseProvider: TransactionStatisticUsecaseProvider,
-		FeeCalculatorProvider:               FeeCalculatorProvider,
+		cardUsecase:                 cardUsecase,
+		TransactionCreatorProvider:  TransactionCreatorProvider,
+		TransactionAnalyzerProvider: TransactionAnalyzerProvider,
+		FeeCalculatorProvider:       FeeCalculatorProvider,
 	}
 }
 
